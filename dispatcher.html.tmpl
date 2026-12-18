@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Браво · Список риска</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f4;color:#162e37;font:16px/1.45 system-ui,sans-serif}
+main{padding:2vw;max-width:2100px;margin:auto}
+h1,h2,h3,p{margin:0 0 .65rem}
+h1{font-size:clamp(1.55rem,3vw,2rem)}
+h2{font-size:1.45rem}
+h3{font-size:1.08rem}
+label,button,select{cursor:pointer}
+button,select,input{font:inherit;color:inherit;accent-color:#096a67}
+button,select,input[type=text],input[type=search]{border:1px solid #aebfbe;border-radius:6px;padding:.48rem .7rem;background:white}
+button{color:#125458;font-weight:600}
+button:hover{background:#e2f1ef}
+.primary{color:white;background:#136361;border-color:#136361}
+.primary:hover{background:#104c50}
+:focus-visible{outline:3px solid #438ad0;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:.7rem 1.15rem;align-items:center;margin:1.1rem 0}
+.bar label{display:flex;align-items:center;gap:.4rem}
+input[type=checkbox],input[type=radio]{width:1.05rem;height:1.05rem;flex:none}
+input[type=search]{width:15rem;max-width:100%}
+.scroll{overflow:auto;max-height:calc(100dvh - 13rem);min-height:45vh;border-radius:7px;background:white}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+td,th{padding:.75rem;text-align:left;border-bottom:1px solid #d5deda;vertical-align:top}
+th{background:#154c50;color:white;position:sticky;top:0;z-index:1}
+td:nth-child(4){width:34%;min-width:16rem}
+td:nth-child(3),td:nth-child(5){min-width:11rem}
+td:nth-child(2){min-width:10.7rem}
+td:last-child{min-width:10.4rem}
+td button{font-size:.9rem;width:100%}
+tr:hover{background:#f5fbfa}
+small,.muted{display:block;color:#50666b;font-size:.9rem}
+.status{display:block;color:#48616b;font-size:.9rem;font-weight:600;margin-bottom:.35rem}
+.busy{color:#925500}
+.done{color:#106145}
+dialog{border:none;border-radius:14px;width:min(620px,96vw);padding:0;color:inherit;max-height:92dvh}
+dialog::backdrop{background:#0d283473}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:1rem 1.35rem}
+header{background:#154c50;color:white}
+header button{background:transparent;color:white;border-color:#77a3a3}
+header button:hover{background:#216563}
+footer{border-top:1px solid #d8e2e1;flex-wrap:wrap}
+article{padding:1.35rem}
+section{padding-top:1rem;border-top:1px solid #d8e2e1;margin-top:1rem}
+.box{padding:1rem;background:#e8f4f1;border-radius:8px;margin:.9rem 0}
+.box p:last-child{margin:0}
+fieldset{border:0;padding:0;margin:0 0 1rem;min-width:0}
+legend{font-weight:650;margin-bottom:.5rem}
+.choice{display:flex;align-items:center;gap:.5rem;border:1px solid #d1dedb;padding:.6rem;margin:.35rem 0;border-radius:6px}
+.choice:has(:checked){background:#e8f4f1;border-color:#07756d}
+form input[type=text],form select{max-width:100%;display:block;width:100%;margin:.5rem 0 1rem}
+#warning{color:#8f4300}
+@media(max-width:720px){
+main{padding:1rem}.scroll{max-height:none;overflow:visible}
+table,tbody,tr,td{display:block}thead{display:none}
+td:nth-child(n){width:auto;min-width:0;padding:.28rem .8rem;border:0}
+tr{border-bottom:7px solid #f4f6f4;padding:.6rem 0}
+td:before{display:block;content:attr(data-label);font-size:.83rem;color:#50666b}
+td:first-child{font-weight:700}td:first-child:before{display:inline;margin-right:.5rem}
+.bar{gap:.65rem}article{padding:1rem}
+}
+.feedback{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin-bottom:.75rem}
+.feedback label{display:flex;align-items:center;gap:.4rem}
+.feedback button{font-size:.92rem}
+.feedback button[aria-pressed=true]{background:#154c50;color:white}
+#notice{font-size:.91rem;color:#315b5b}
+#mark{color:#804400}
+#review{padding:.75rem 1.35rem;background:#fff6e6}
+#review textarea{display:block;width:100%;margin:.5rem 0;font:inherit;resize:vertical}
+#review button{margin:.25rem .4rem .25rem 0}
+#review p{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Список риска на {{DAY}}</h1>
+<p>Прибытия за завершившиеся сутки · время московское. Факторы модели известны при прибытии. Ответы служб и последствия решений моделируются.</p>
+<div class="bar" id="filters">
+<label>Порядок <select id="method"><option value="model">Модель Г1</option><option value="rules">Правила Г2</option></select></label>
+<label>Сигналов <select id="limit"><option>30</option><option>60</option><option>108</option></select></label>
+<label><input type="checkbox" id="truth">Показать исход для разбора</label>
+<label><input type="checkbox" id="miss">Разбор пропусков</label>
+<label id="statusLabel">Статус <select id="statusFilter"><option value="">Все</option><option>Новый</option><option>В работе</option><option>Закрыт</option></select></label>
+<input type="search" id="search" placeholder="Вагон, станция или ID" aria-label="Поиск по текущему списку">
+</div>
+<div class="feedback">
+<label><input type="checkbox" id="adjust" checked>Учитывать ложные тревоги в Г1</label>
+<button id="archive" aria-pressed="false">Отметки диспетчера</button>
+<details><summary>Как меняется очередь</summary>
+<p>После подтверждения отправления в пределах нормы отмеченная стоянка освобождает место для следующего сигнала. В очереди Г1 более поздние прибытия к тому же клиенту на той же станции получают поправку в один шаг за каждый такой случай, максимум три. При равенстве выше стоит запись без поправки.</p>
+<p>Это учебное правило для повторного расчёта очереди. Для сравнения исходных Г1 и Г2 отключите поправку. Разбор пропусков всегда использует исходные места.</p>
+</details>
+</div>
+<p id="notice" role="status"></p>
+<p id="warning" hidden>Браузер ограничил сохранение. Решения доступны до перезагрузки страницы.</p>
+<div class="scroll">
+<table><thead><tr><th>Место</th><th>Вагон и прибытие</th><th>Станция и клиент</th><th>Факторы модели при прибытии</th><th>Действие</th><th id="actual">Исторический исход</th><th id="handling">Обработка</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="empty" hidden>По выбранным условиям записей нет.</p>
+</div>
+</main>
+<dialog id="card" aria-labelledby="heading">
+<header><strong>Браво · Симуляция обработки</strong><button id="leave">Закрыть окно</button></header>
+<article id="bodyCard"></article>
+<div id="review"></div>
+<footer><span class="muted" id="storage"></span><button id="repeat">Начать заново</button></footer>
+</dialog>
+<script>
+const data={{RECORDS}};
+const $ = id => document.getElementById(id);
+const card = $('card');
+const container = $('bodyCard');
+const number = value => value.toLocaleString('ru-RU',{maximumFractionDigits:2});
+const key = 'bravo.{{DAY}}.dispatch.v1.';
+const records = new Map();
+let selected;
+let archiveOpen=false;
+const feedbackKey='bravo.{{DAY}}.feedback.v1.';
+const marks=new Map();
+function readMarks() {
+  try {
+    const next=new Map();
+    for(const row of data) {
+      const raw=localStorage.getItem(feedbackKey+row.id);
+      if(raw) next.set(row.id,JSON.parse(raw));
+    }
+    marks.clear();
+    next.forEach((value,id)=>marks.set(id,value));
+  } catch { $('warning').hidden=false; }
+}
+function updateMark(mark) {
+  const id=selected.id;
+  if(mark) marks.set(id,mark);
+  else marks.delete(id);
+  try {
+    if(mark) localStorage.setItem(feedbackKey+id,JSON.stringify(mark));
+    else localStorage.removeItem(feedbackKey+id);
+  } catch { $('warning').hidden=false; }
+  draw();
+  showStep();
+}
+function reviewPanel(row) {
+  const panel=$('review');
+  panel.replaceChildren();
+  const mark=marks.get(row.id);
+  if(mark) {
+    node(panel,'strong',row.hours===0?'Ложная тревога подтверждена':'Отметка требует проверки');
+    node(panel,'p',new Date(mark.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК · '+mark.note);
+    node(panel,'p',row.hours===0?'При пересчёте Г1 эта стоянка исключается из очереди.':'В истории есть превышение на '+number(row.hours)+' ч. До сверки отметка не влияет на очередь.');
+    node(panel,'button','Отменить отметку').onclick=()=>updateMark(null);
+    return;
+  }
+  const button=node(panel,'button','Отметить как ложную тревогу');
+  button.id='mark';
+  button.onclick=()=>{
+    panel.replaceChildren();
+    node(panel,'strong','Проверка ложной тревоги');
+    node(panel,'p',row.hours===0?'По журналу вагон отправился в пределах нормы. Подтвердите, что сигнал оказался ложным.':'По журналу превышение составило '+number(row.hours)+' ч. Поясните расхождение. Система сохранит отметку для проверки.');
+    const form=node(panel,'form','');
+    const label=node(form,'label',row.hours===0?'Комментарий (по желанию)':'Причина расхождения');
+    const note=node(label,'textarea','');
+    note.maxLength=300;
+    note.required=row.hours>0;
+    note.oninput=()=>note.setCustomValidity('');
+    node(form,'button',row.hours===0?'Подтвердить ложную тревогу':'Сохранить для проверки','primary');
+    const cancel=node(form,'button','Отмена');
+    cancel.type='button';
+    cancel.onclick=()=>reviewPanel(row);
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(note.required && !note.value.trim()){
+        note.setCustomValidity('Укажите причину расхождения.');
+        note.reportValidity();
+        return;
+      }
+      updateMark({at:new Date().toISOString(),note:note.value.trim()||'Отправление в пределах нормы'});
+    };
+    note.focus();
+  };
+}
+function correctedQueue(rows,confirmed) {
+  const skipped=new Set(confirmed.map(row=>row.id));
+  const queue=[];
+  for(const row of rows) {
+    if(skipped.has(row.id)) continue;
+    const matches=confirmed.filter(previous=>previous.station===row.station &&
+      previous.client===row.client && previous.arr<row.arr);
+    const penalty=Math.min(3,matches.length);
+    queue.push({row,penalty,score:row.model+penalty});
+  }
+  return queue.sort((a,b)=>a.score-b.score || a.penalty-b.penalty);
+}
+readMarks();
+function readRecord(id) {
+  if (!records.has(id)) {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(key+id)); }
+    catch { $('warning').hidden=false; }
+    records.set(id, saved || {step:'new'});
+  }
+  return records.get(id);
+}
+function save(record) {
+  records.set(selected.id,record);
+  try { localStorage.setItem(key+selected.id,JSON.stringify(record)); }
+  catch { $('warning').hidden=false; }
+  draw();
+  showStep();
+}
+function statusOf(record) {
+  if(record.step==='new') return 'Новый';
+  if(record.step==='closed') return 'Закрыт';
+  return 'В работе';
+}
+function draw() {
+  const method=$('method').value;
+  const limit=Number($('limit').value);
+  const missed=!archiveOpen && $('miss').checked;
+  const adjusted=!archiveOpen && !missed && method==='model' && $('adjust').checked;
+  $('adjust').disabled=archiveOpen || missed || method!=='model';
+  $('archive').setAttribute('aria-pressed',String(archiveOpen));
+  $('archive').textContent=archiveOpen?'Вернуться к списку риска':'Отметки диспетчера';
+  $('miss').disabled=archiveOpen;
+  $('limit').disabled=archiveOpen;
+  $('statusLabel').hidden=archiveOpen || missed;
+  const marked=data.filter(row=>marks.has(row.id));
+  const confirmed=marked.filter(row=>row.hours===0);
+  const positions=new Map();
+  const corrections=new Map();
+  let list;
+  if(archiveOpen) {
+    list=marked.sort((a,b)=>a[method]-b[method]);
+    $('notice').textContent='Все ручные отметки за день. Откройте запись для просмотра или отмены.';
+  } else if(adjusted && confirmed.length) {
+    const queue=correctedQueue(data,confirmed).slice(0,limit);
+    list=queue.map(({row,penalty},index)=>{
+      positions.set(row.id,index+1);
+      if(penalty) corrections.set(row.id,penalty);
+      return row;
+    });
+    $('notice').textContent='Очередь Г1 пересчитана с учётом подтверждённых отметок. Исходные места указаны рядом с изменёнными.';
+  } else {
+    list=data.filter(r=>missed ? r[method]>limit && r.hours>0 : r[method]<=limit);
+    list.sort((a,b)=>missed ? b.hours-a.hours : a[method]-b[method]);
+    $('notice').textContent=marked.length?'Показан исходный порядок. Отметки доступны в разделе «Отметки диспетчера».':'';
+  }
+  const showFact=$('truth').checked || missed;
+  const search=$('search').value.toLowerCase().trim();
+  const status=$('statusFilter').value;
+  $('actual').hidden=!showFact;
+  $('handling').hidden=missed;
+
+  const rows=$('rows');
+  rows.replaceChildren();
+
+  for(const r of list) {
+    if(search && ![r.wagon,r.id,r.station,r.client].join(' ').toLowerCase().includes(search)) continue;
+    const record=readRecord(r.id);
+    const verified=marks.has(r.id) && r.hours===0;
+    const state=verified?'Закрыт':statusOf(record);
+    if(!archiveOpen && !missed && status && status!==state) continue;
+    const tr=rows.insertRow();
+    const values=[r[method],r.wagon+' · '+r.arr+' · '+r.id,r.station+' · '+r.client,r.reasons.join('. '),r.action];
+    if(showFact) values.push(r.outcome+' · '+number(r.hours)+' ч сверх нормы · '+r.stage);
+    values.forEach((value,i)=>{
+      const cell=tr.insertCell();
+      cell.dataset.label=document.querySelectorAll('th')[i].textContent;
+      cell.textContent=value;
+    });
+    const position=positions.get(r.id);
+    if(position && position!==r.model) {
+      tr.cells[0].textContent=position;
+      node(tr.cells[0],'small','Было '+r.model);
+    }
+    if(corrections.has(r.id)) node(tr.cells[3],'small','Поправка по отметкам · +'+corrections.get(r.id)+' к месту до сортировки');
+    if(missed) continue;
+    const cell=tr.insertCell();
+    const tag=document.createElement('span');
+    tag.className='status '+(state==='Закрыт'?'done':state==='В работе'?'busy':'');
+    tag.textContent=state;
+    const button=document.createElement('button');
+    button.textContent=state==='Закрыт'?'Результат':state==='Новый'?'Обработать':'Продолжить';
+    button.onclick=()=>{selected=r;showStep();card.showModal();};
+    cell.append(tag,button);
+    if(marks.has(r.id)) node(cell,'small',verified?'Ложная тревога · подтверждено':'Требуется сверка');
+    if(record.step==='closed' && !verified) {
+      const result=document.createElement('small');
+      result.textContent=outcome(r,record).title;
+      cell.append(result);
+    }
+  }
+  $('empty').hidden=!!rows.children.length;
+}
+
+// Времена и доступность ресурсов в ответах служб заданы для учебной симуляции.
+const measures={
+  crew:'Запросить дополнительную смену',
+  loading:'Согласовать время выгрузки',
+  papers:'Ускорить оформление документов',
+  track:'Согласовать подачу или уборку вагона',
+  dispatch:'Согласовать отправление с дежурным',
+  watch:'Оставить под наблюдением без вмешательства'
+};
+const constraints=['Обязательный ремонт','Ограничение пропускной способности станции','Погодные ограничения','Техническая неисправность','Другое внешнее ограничение'];
+function scenario(r) {
+  if(r.hours===0) return {departed:true};
+  switch(r.stage) {
+    case 'Грузовая операция':
+      return {service:'Клиент',message:'Выгрузка ждёт свободную бригаду. Резервная смена может выйти до истечения норматива. Ближайшее обычное окно доступно позже.',best:'crew',partial:'loading'};
+    case 'Документы':
+      return {service:'Клиент',message:'В накладной нашли расхождение. Клиент готов сразу передать исправленные документы по запросу.',best:'papers'};
+    case 'Ожидание уборки':
+    case 'Ожидание подачи':
+      return {service:'Станция',message:'Маневровая бригада свободна. Для включения вагона в ближайшую подачу требуется согласование.',best:'track'};
+    case 'Ремонт':
+      return {service:'Депо',message:'Обязательный ремонт уже назначен. До допуска к эксплуатации вагон останется в депо.',block:0};
+    case 'Ожидание отправления':
+      if(r.hours>24) return {service:'Станция',message:'Свободных путей для отправления нет. Все доступные интервалы заняты до истечения норматива. Перенести отправление невозможно.',block:1};
+      return {service:'Станция',message:'В ближайшем составе есть свободное место. Дежурный ожидает подтверждения отправления.',best:'dispatch'};
+    default:
+      return {service:'Станция',message:'Этап задержки в журнале неясен. Дежурный уточнил, что смена ждёт подтверждения передачи вагона. Можно согласовать отправление.',best:'dispatch'};
+  }
+}
+function outcome(r,record) {
+  const situation=scenario(r);
+  if(situation.departed) return {title:'Ложная тревога',hours:0,detail:'Вагон отправился в пределах нормы до вмешательства диспетчера. Сигнал не подтвердился.'};
+  if(situation.block!==undefined) return {title:'Повлиять невозможно',hours:r.hours,detail:'Ограничение сохранилось. Клиент получил уточнённый прогноз в симуляции. Задержка подтвердилась.'};
+  if(record.measure===situation.best) return {title:'Задержка предотвращена в симуляции',hours:0,detail:'Служба выполнила согласованное действие. Вагон отправился в пределах норматива.'};
+  if(record.measure==='watch') return {title:'Задержка без вмешательства',hours:r.hours,detail:'Возможность повлиять была. Диспетчер выбрал наблюдение, и причина задержки сохранилась.'};
+  if(situation.partial && record.measure===situation.partial) return {title:'Задержка сокращена в симуляции',hours:Math.ceil(r.hours*5)/10,detail:'Окно выгрузки согласовано, но бригада освободилась позже. По условию симуляции превышение уменьшилось примерно вдвое.'};
+  return {title:'Меры не помогли',hours:r.hours,detail:'Выбранное действие не устранило причину простоя. Вагон отправился с задержкой.'};
+}
+function node(parent,tag,text,css='') {
+  const element=document.createElement(tag);
+  element.textContent=text;
+  element.className=css;
+  parent.append(element);
+  return element;
+}
+function advance(text,next) {
+  const button=node(container,'button',text,'primary');
+  button.onclick=()=>save(next);
+}
+function decisionForm(situation,record) {
+  const form=node(container,'form','');
+  const blocked=situation.block!==undefined;
+  if(blocked) {
+    const label=node(form,'label','Подтверждённое ограничение');
+    const select=node(label,'select','');
+    select.name='constraint';
+    select.required=true;
+    select.add(new Option('Выберите причину',''));
+    constraints.forEach((text,i)=>select.add(new Option(text,String(i))));
+    select.onchange=()=>select.setCustomValidity('');
+    const forecast=node(form,'label','Ожидаемый срок отправления по оценке службы');
+    const estimate=node(forecast,'input','');
+    estimate.name='estimate';
+    estimate.type='text';
+    estimate.maxLength=80;
+    estimate.required=true;
+    estimate.value='Ориентировочно через '+Math.ceil(selected.hours+6)+' ч после проверки';
+    node(form,'small','Учебная оценка. Можно уточнить срок перед уведомлением клиента.');
+  } else {
+    const fieldset=node(form,'fieldset','');
+    node(fieldset,'legend','Как поступить?');
+    for(const [code,text] of Object.entries(measures)) {
+      const label=node(fieldset,'label','','choice');
+      const radio=node(label,'input','');
+      radio.type='radio';
+      radio.name='measure';
+      radio.value=code;
+      radio.required=true;
+      label.append(text);
+    }
+  }
+  const label=node(form,'label','Следующая проверка');
+  const control=node(label,'select','');
+  control.name='interval';
+  for(const time of ['30 мин','1 ч','2 ч','4 ч']) control.add(new Option('Через '+time,time));
+  node(form,'button',blocked?'Зафиксировать и уведомить клиента':'Подтвердить решение','primary');
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const entry=Object.fromEntries(new FormData(form));
+    if(blocked && Number(entry.constraint)!==situation.block) {
+      const select=form.elements.namedItem('constraint');
+      select.setCustomValidity('Сверьте причину с ответом службы выше.');
+      select.reportValidity();
+      return;
+    }
+    if(blocked && !entry.estimate.trim()) {
+      form.elements.namedItem('estimate').focus();
+      return;
+    }
+    save({...record,...entry,step:'control'});
+  };
+}
+function showStep() {
+  const r=selected;
+  const verified=marks.has(r.id) && r.hours===0;
+  const record=verified?{step:'closed'}:readRecord(r.id);
+  const situation=scenario(r);
+  reviewPanel(r);
+  container.replaceChildren();
+  node(container,'h2','Вагон '+r.wagon).id='heading';
+  node(container,'p',r.station+' · '+r.client);
+  node(container,'small',r.id+' · Прибытие '+r.arr+' МСК');
+  node(container,'p',r.action,'box');
+  $('repeat').hidden=verified || record.step==='new';
+  $('storage').textContent=$('warning').hidden?'Решения сохраняются в этом браузере':'Доступно до перезагрузки';
+  if(record.step==='new') {
+    advance('Проверить статус вагона',{step:'checked'});
+  } else if(situation.departed) {
+    node(container,'h3','Вагон уже отправлен');
+    if(record.step==='checked') advance('Сверить с нормативом',{step:'result'});
+  } else {
+    node(container,'h3','Вагон на станции');
+    if(record.step==='checked') {
+      node(container,'p','Уточните причину ожидания и доступные варианты действий.');
+      advance('Запросить ответ · '+situation.service,{step:'decision'});
+    } else {
+      const box=node(container,'section','');
+      node(box,'h3',situation.service+' · учебный ответ');
+      node(box,'p',situation.message);
+      node(box,'p',situation.best?'Диспетчер может повлиять на задержку':'Диспетчер не может устранить ограничение','status');
+      if(record.step==='decision') decisionForm(situation,record);
+      else {
+        node(container,'p',record.measure?measures[record.measure]:constraints[record.constraint]+' · клиент уведомлён в симуляции','box');
+        if(record.estimate) node(container,'p',record.estimate);
+        node(container,'p','Контроль через '+record.interval,'muted');
+        if(record.step==='control') advance('Перейти к контрольной проверке',{...record,step:'followup'});
+        if(record.step==='followup') {
+          const response=situation.best && record.measure===situation.best?'Согласование подтверждено. Операция выполняется.':'Вагон ещё на станции. Причина ожидания сохраняется.';
+          node(container,'p',response);
+          advance('Перейти к отправлению и сверить итог',{...record,step:'result'});
+        }
+      }
+    }
+  }
+  if(['result','closed'].includes(record.step)) {
+    const result=outcome(r,record);
+    const box=node(container,'div','','box');
+    node(box,'small','Результат симуляции');
+    node(box,'h3',result.title);
+    node(box,'p',result.detail);
+    node(box,'strong','Сверх нормы · '+number(result.hours)+' ч');
+    node(container,'h3','Исторический исход');
+    node(container,'p',r.outcome+' · '+number(r.hours)+' ч сверх нормы · '+r.stage);
+    node(container,'p','Время сверх нормы в симуляции рассчитывается по учебным правилам. Г1 и Г2 оцениваются по исходным данным.','muted');
+    if(record.step==='result') advance('Закрыть сигнал',{...record,step:'closed'});
+    else node(container,'strong','Сигнал закрыт','done');
+  }
+  card.scrollTop=0;
+  if(card.open) {
+    const focus=container.querySelector('button,input,select') || $('leave');
+    focus.focus({preventScroll:true});
+  }
+}
+$('leave').onclick=()=>card.close();
+$('repeat').onclick=()=>{
+  if(confirm('Сбросить решение по стоянке '+selected.id+' и повторить симуляцию?')) save({step:'new'});
+};
+$('archive').onclick=()=>{
+  archiveOpen=!archiveOpen;
+  $('search').value='';
+  draw();
+};
+$('adjust').onchange=draw;
+$('filters').onchange=draw;
+$('search').oninput=draw;
+window.addEventListener('storage',event=>{
+  if(event.key && !event.key.startsWith(key) && !event.key.startsWith(feedbackKey)) return;
+  if(!event.key || event.key.startsWith(feedbackKey)) readMarks();
+  records.clear();
+  draw();
+  if(card.open) showStep();
+});
+draw();
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+{
+  "operations": 1710501,
+  "duplicates": 4205,
+  "invalid_codes": 3381,
+  "unresolved_rows": 77,
+  "closed_unique_chains": 253627,
+  "matched": 252961,
+  "report_rows": 265182,
+  "ambiguous_stages": 32078,
+  "annual_days": 98723.825,
+  "train": 188712,
+  "test": 63118,
+  "positive": 0.2563927881111569,
+  "cold_clients": 0,
+  "test_days": 27073.89791666667,
+  "days": 92
+}
